@@ -15,4 +15,4 @@ def read_root():
 @app.get("/health")
 def health_check():
 
-    return {"salud": True}
+    return {"health": True}
