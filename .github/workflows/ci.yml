@@ -2,19 +2,18 @@ name: CI/CD Pipeline - Build & Push Artifact
 
 on:
   push:
-    branches: ["main"]
+    branches: [ "main" ]
   pull_request:
-    branches: ["main"]
+    branches: [ "main" ]
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   test-and-lint:
     runs-on: ubuntu-latest
     steps:
-      - name: 1. Checkout del codigo
+      - name: 1. Checkout del código
         uses: actions/checkout@v4
 
       - name: 2. Configurar Python 3.12
@@ -25,14 +24,15 @@ jobs:
       - name: 3. Instalar dependencias de desarrollo
         run: |
           python -m pip install --upgrade pip
-          pip install -r app/requirements-dev.txt 
-      - name: 4. Analisis estatico
+          pip install -r app/requirements-dev.txt
+
+      - name: 4. Análisis estático (Linter)
         run: |
           flake8 app/main.py app/test_main.py --max-line-length=100
 
       - name: 5. Pruebas unitarias
         run: |
-          PYTHONPATH=app pytest app/test_main.py 
+          PYTHONPATH=app pytest app/test_main.py -v
 
   build-and-push:
     needs: test-and-lint
@@ -41,22 +41,27 @@ jobs:
     permissions:
       contents: read
       packages: write
-  
+
     steps:
-      - name: 1. Checkout del codigo
+      - name: 1. Checkout del código
         uses: actions/checkout@v4
 
-      - name: 2. Login en GitHub Container Registry
-        uses: docker/login-action@v3    
+      - name: 2. Normalizar nombre del repositorio a minúsculas
+        id: lowercase
+        run: echo "repo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: 3. Login en GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: 3. Construir y publicar imagen Docker con tag inmutable 
+
+      - name: 4. Construir y publicar imagen Docker con tag inmutable
         uses: docker/build-push-action@v5
         with:
           context: ./app
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.lowercase.outputs.repo }}:latest
+            ${{ env.REGISTRY }}/${{ steps.lowercase.outputs.repo }}:${{ github.sha }}
